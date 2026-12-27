@@ -1,34 +1,48 @@
-const menuToggle = document.getElementById("menuToggle");
-const mainNav = document.getElementById("mainNav");
-
-menuToggle.addEventListener("click", () => {
-  const isOpen = mainNav.classList.toggle("open");
-  menuToggle.setAttribute("aria-expanded", String(isOpen));
-  menuToggle.textContent = isOpen ? "✕" : "☰";
-});
-
-mainNav.querySelectorAll("a").forEach((link) => {
-  link.addEventListener("click", () => {
-    mainNav.classList.remove("open");
-    menuToggle.setAttribute("aria-expanded", "false");
-    menuToggle.textContent = "☰";
-  });
-});
-
+const form = document.getElementById("contactForm");
+const statusBox = document.getElementById("status");
+const submitBtn = document.getElementById("submitBtn");
 document.getElementById("year").textContent = new Date().getFullYear();
 
-const contactForm = document.getElementById("contactForm");
-const formMessage = document.getElementById("formMessage");
+// Public business contact number; WhatsApp opens with a ready-to-send message.
+const WHATSAPP_NUMBER = "919799126830";
 
-contactForm.addEventListener("submit", (event) => {
+form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const name = document.getElementById("name").value.trim();
+  statusBox.textContent = "Sending your enquiry...";
+  submitBtn.disabled = true;
 
-  if (!name) {
-    formMessage.textContent = "Please enter your name.";
-    return;
+  const data = {
+    name: document.getElementById("name").value.trim(),
+    email: document.getElementById("email").value.trim(),
+    classChoice: document.getElementById("classChoice").value,
+    message: document.getElementById("message").value.trim()
+  };
+
+  try {
+    const response = await fetch("/api/enquiries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data)
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || "Unable to send enquiry.");
+
+    statusBox.textContent = "Email enquiry sent! Opening WhatsApp so you can send a copy there.";
+    const whatsappText = [
+      "New Yoga Class Enquiry",
+      `Name: ${data.name}`,
+      `Email: ${data.email}`,
+      `Class: ${data.classChoice}`,
+      `Message: ${data.message || "Not provided"}`
+    ].join("\\n");
+    const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(whatsappText)}`;
+    window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+    form.reset();
+  } catch (error) {
+    statusBox.textContent = error.message + " You can still contact us on WhatsApp.";
+    const text = `Yoga enquiry from ${data.name}, ${data.email}, ${data.classChoice}. ${data.message}`;
+    window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+  } finally {
+    submitBtn.disabled = false;
   }
-
-  formMessage.textContent = `Thanks, ${name}! This demo form is ready to connect to your email or backend.`;
-  contactForm.reset();
 });
